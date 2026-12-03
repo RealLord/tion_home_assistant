@@ -58,5 +58,22 @@
       "reauth_successful": "Повторная авторизация выполнена.",
       "reconfigure_successful": "Токен обновлён."
     }
+  },
+  "entity": {
+    "switch": {
+      "heater": {
+        "name": "Обогрев"
+      }
+    },
+    "select": {
+      "airflow": {
+        "name": "Поток воздуха",
+        "state": {
+          "outside": "С улицы",
+          "mixed": "Смешанный",
+          "inside": "Из помещения"
+        }
+      }
+    }
   }
 }

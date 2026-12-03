@@ -50,5 +50,22 @@
       "already_configured": "This account is already configured.",
       "reauth_successful": "Re-authentication was successful."
     }
+  },
+  "entity": {
+    "switch": {
+      "heater": {
+        "name": "Heater"
+      }
+    },
+    "select": {
+      "airflow": {
+        "name": "Airflow",
+        "state": {
+          "outside": "Street",
+          "mixed": "Mixed",
+          "inside": "Recirculation"
+        }
+      }
+    }
   }
 }
