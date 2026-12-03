@@ -20,7 +20,7 @@ from .api import (
     TionError,
     _msg,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, POLL_DPS
+from .const import CO2_PLUS_POLL_DPS, DEFAULT_SCAN_INTERVAL, DOMAIN, MODEL_CO2_PLUS, POLL_DPS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -169,10 +169,11 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
                 connection = await self.api.nats(location)
             except Exception:  # noqa: BLE001
                 continue
-            query = _msg("iot.device.messaging.DPStateQuery")()
-            query.dp_ids_to_query.extend(POLL_DPS)
-            payload = query.SerializeToString()
             for device in location.devices.values():
+                query = _msg("iot.device.messaging.DPStateQuery")()
+                dp_ids = CO2_PLUS_POLL_DPS if device.model == MODEL_CO2_PLUS else POLL_DPS
+                query.dp_ids_to_query.extend(dp_ids)
+                payload = query.SerializeToString()
                 try:
                     await connection.publish(f"hw.rx.{sid}.dps.{device.vid}", payload)
                 except Exception:  # noqa: BLE001
