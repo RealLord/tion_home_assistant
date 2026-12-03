@@ -1,6 +1,7 @@
 """Climate platform for TION breezers."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -92,7 +93,7 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
@@ -193,16 +194,78 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
         preset = PRESETS.get(preset_mode)
         if preset is None:
             return
-        await self._set(DP_HEATER_ON_OFF, False)
-        await self._set(DP_FLAP_MODE, preset["flap"])
-        await self._set(DP_FAN_SPEED_LEVEL, preset["speed"])
-        await self._set(DP_ON_OFF, True)
+        await self._set_many(
+            {
+                DP_HEATER_ON_OFF: False,
+                DP_FLAP_MODE: preset["flap"],
+                DP_FAN_SPEED_LEVEL: preset["speed"],
+                DP_ON_OFF: True,
+            }
+        )
 
     async def _set(self, dp_id: int, value: Any) -> None:
+        await self._set_many({dp_id: value})
+
+    async def _set_many(self, values: dict[int, Any]) -> None:
+        """Send a command, retry it, and never leave a wrong value in the UI."""
         location = self._location
         if location is None:
             return
         device = self._device
-        device.dp[dp_id] = value
+        previous = {dp_id: device.dp.get(dp_id) for dp_id in values}
+
+        for _attempt in range(3):
+            self._optimistic(values)
+            try:
+                await self.coordinator.api.set_dps(location, device, values)
+            except Exception:
+                for dp_id in values:
+                    self.coordinator.clear_pending(self._vid, dp_id)
+                raise
+            if await self.coordinator.async_wait_all(self._vid, values, timeout=4):
+                return
+            await asyncio.sleep(2)
+
+        # The device ignored the batch. Apply the datapoints one by one in a
+        # safe order and confirm each step.
+        confirmed: set[int] = set()
+        for dp_id in (DP_FAN_SPEED_LEVEL, DP_FLAP_MODE, DP_HEATER_ON_OFF, DP_ON_OFF):
+            if dp_id not in values:
+                continue
+            value = values[dp_id]
+            for _attempt in range(2):
+                self._optimistic({dp_id: value})
+                try:
+                    await self.coordinator.api.set_dps(location, device, {dp_id: value})
+                except Exception:
+                    self.coordinator.clear_pending(self._vid, dp_id)
+                    raise
+                if await self.coordinator.async_wait_dp(self._vid, dp_id, value, timeout=5):
+                    confirmed.add(dp_id)
+                    break
+                await asyncio.sleep(2)
+
+        unconfirmed = set(values) - confirmed
+        if unconfirmed:
+            _LOGGER.warning(
+                "TION: %s did not confirm datapoints %s, restoring previous values",
+                device.name,
+                sorted(unconfirmed),
+            )
+        for dp_id in values:
+            if dp_id in confirmed:
+                continue
+            self.coordinator.clear_pending(self._vid, dp_id)
+            old = previous[dp_id]
+            if old is None:
+                device.dp.pop(dp_id, None)
+            else:
+                device.dp[dp_id] = old
         self.async_write_ha_state()
-        await self.coordinator.api.set_dp(location, device, dp_id, value)
+
+    def _optimistic(self, values: dict[int, Any]) -> None:
+        device = self._device
+        for dp_id, value in values.items():
+            device.dp[dp_id] = value
+            self.coordinator.set_pending(self._vid, dp_id, value)
+        self.async_write_ha_state()

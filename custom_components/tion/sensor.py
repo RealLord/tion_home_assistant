@@ -9,11 +9,17 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import (
-    PERCENTAGE,
-    CONCENTRATION_PARTS_PER_MILLION,
-    UnitOfTemperature,
-)
+from homeassistant.const import PERCENTAGE, UnitOfTemperature
+
+# Home Assistant 2026.11 replaced CONCENTRATION_PARTS_PER_MILLION with UnitOfRatio.
+try:
+    from homeassistant.const import UnitOfRatio
+
+    _PARTS_PER_MILLION = UnitOfRatio.PARTS_PER_MILLION.value
+except ImportError:  # pragma: no cover - older Home Assistant
+    from homeassistant.const import CONCENTRATION_PARTS_PER_MILLION
+
+    _PARTS_PER_MILLION = CONCENTRATION_PARTS_PER_MILLION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -59,7 +65,7 @@ BREEZER_SENSORS = [
 ]
 
 GATE_SENSORS = [
-    SensorDescription("co2", DP_CO2, "CO2", CONCENTRATION_PARTS_PER_MILLION, SensorDeviceClass.CO2),
+    SensorDescription("co2", DP_CO2, "CO2", _PARTS_PER_MILLION, SensorDeviceClass.CO2),
     SensorDescription("temp", DP_TEMP_OUTDOOR, "Temperature", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, divisor=10),
     SensorDescription("humidity", DP_HUMIDITY, "Humidity", PERCENTAGE, SensorDeviceClass.HUMIDITY),
 ]
@@ -113,7 +119,7 @@ class TionSensor(CoordinatorEntity[TionCoordinator], SensorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def native_value(self) -> Any:

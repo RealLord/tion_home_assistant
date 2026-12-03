@@ -446,23 +446,28 @@ class TionApi:
         return structure
 
     async def set_dp(self, location: Location, device: Device, dp_id: int, value: Any) -> None:
-        """Send a DP update to a device."""
+        """Send a single DP update to a device."""
+        await self.set_dps(location, device, {dp_id: value})
+
+    async def set_dps(self, location: Location, device: Device, values: dict[int, Any]) -> None:
+        """Send several datapoints in one command, so the device applies them together."""
         nats = await self.nats(location)
         request = _msg("iot.device.messaging.DPUpdateRequest")()
         request.command_id = int(time.time() * 1000) & 0xFFFFFFFF
         request.command_timestamp = int(time.time())
-        dp = request.commands.add()
-        dp.dp_id = dp_id
-        if isinstance(value, bool):
-            dp.bool_value = value
-        elif isinstance(value, int):
-            dp.int_value = value
-        elif isinstance(value, float):
-            dp.float_value = value
-        elif isinstance(value, bytes):
-            dp.raw_value = value
-        else:
-            dp.string_value = str(value)
+        for dp_id, value in values.items():
+            dp = request.commands.add()
+            dp.dp_id = dp_id
+            if isinstance(value, bool):
+                dp.bool_value = value
+            elif isinstance(value, int):
+                dp.int_value = value
+            elif isinstance(value, float):
+                dp.float_value = value
+            elif isinstance(value, bytes):
+                dp.raw_value = value
+            else:
+                dp.string_value = str(value)
         await nats.publish(f"hw.rx.{location.sid}.dpu.{device.vid}", request.SerializeToString())
 
     async def nats(self, location: Location) -> "NatsConnection":
@@ -525,7 +530,10 @@ class NatsConnection:
         if self._ws is None:
             raise TionError(f"cannot connect to NATS: {last_error}")
 
-        info = await self._ws.receive()
+        try:
+            info = await asyncio.wait_for(self._ws.receive(), timeout=10)
+        except asyncio.TimeoutError as err:
+            raise TionError("NATS greeting timeout") from err
         if info.type != aiohttp.WSMsgType.BINARY:
             raise TionError("unexpected NATS greeting")
 

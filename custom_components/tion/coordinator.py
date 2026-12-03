@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -42,6 +43,9 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
         self._nats_locations: dict[str, str] = {}
         self._nats_ready: set[str] = set()
         self._unsub_debounce = None
+        # (vid, dp_id) -> (expected value, deadline). Incoming reports that still
+        # carry the old value are ignored until the device confirms the change.
+        self._pending: dict[tuple[str, int], tuple[Any, float]] = {}
 
     async def _async_update_data(self) -> Structure:
         try:
@@ -59,8 +63,11 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
         # Publish the new structure before asking the hardware for state, so
         # incoming reports update the objects that entities will read.
         self.data = structure
-        await self._ensure_nats(structure)
-        await self._query_state(structure)
+        try:
+            await self._ensure_nats(structure)
+            await self._query_state(structure)
+        except Exception as err:  # noqa: BLE001 - live updates are best effort
+            _LOGGER.debug("TION: live update failed: %s", err)
         return structure
 
     async def _ensure_nats(self, structure: Structure) -> None:
@@ -71,11 +78,11 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
                 continue
             try:
                 connection = await self.api.nats(location)
+                connection.add_callback(self._make_handler(sid))
+                await connection.subscribe(f"hw.tx.{sid}.>")
             except Exception as err:  # noqa: BLE001 - polling still works
                 _LOGGER.warning("TION: cannot connect to live updates for %s: %s", location.name, err)
                 continue
-            connection.add_callback(self._make_handler(sid))
-            await connection.subscribe(f"hw.tx.{sid}.>")
             self._nats_ready.add(sid)
             self._nats_locations[sid] = location.ws_token
 
@@ -95,10 +102,45 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
             if device is None:
                 return
             for dp in report.dps:
-                device.dp[dp.dp_id] = _dp_value(dp)
+                value = _dp_value(dp)
+                pending = self._pending.get((vid, dp.dp_id))
+                if pending is not None:
+                    expected, deadline = pending
+                    if time.monotonic() < deadline:
+                        if value != expected:
+                            continue
+                    self._pending.pop((vid, dp.dp_id), None)
+                device.dp[dp.dp_id] = value
             self._schedule_update()
 
         return handler
+
+    async def async_wait_dp(self, vid: str, dp_id: int, value: Any, timeout: float = 5) -> bool:
+        """Wait until the device reports the expected value."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            device = self._find_device(vid)
+            if device is not None and device.dp.get(dp_id) == value:
+                return True
+            await asyncio.sleep(0.2)
+        return False
+
+    async def async_wait_all(self, vid: str, values: dict[int, Any], timeout: float = 5) -> bool:
+        """Wait until every datapoint matches the expected value."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            device = self._find_device(vid)
+            if device is not None and all(device.dp.get(k) == v for k, v in values.items()):
+                return True
+            await asyncio.sleep(0.2)
+        return False
+
+    def set_pending(self, vid: str, dp_id: int, value: Any, ttl: float = 20) -> None:
+        """Remember the value we just sent, to ignore stale reports for a while."""
+        self._pending[(vid, dp_id)] = (value, time.monotonic() + ttl)
+
+    def clear_pending(self, vid: str, dp_id: int) -> None:
+        self._pending.pop((vid, dp_id), None)
 
     def _schedule_update(self) -> None:
         """Coalesce bursts of hardware reports into one state write."""

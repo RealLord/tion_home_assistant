@@ -18,5 +18,5 @@
   "requirements": [
     "protobuf>=4.25"
   ],
-  "version": "2.2.1"
+  "version": "2.2.3"
 }

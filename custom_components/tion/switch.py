@@ -51,7 +51,7 @@ class TionHeaterSwitch(CoordinatorEntity[TionCoordinator], SwitchEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def is_on(self) -> bool:
@@ -69,5 +69,6 @@ class TionHeaterSwitch(CoordinatorEntity[TionCoordinator], SwitchEntity):
             return
         device = self._device
         device.dp[DP_HEATER_ON_OFF] = value
+        self.coordinator.set_pending(self._vid, DP_HEATER_ON_OFF, value)
         self.async_write_ha_state()
         await self.coordinator.api.set_dp(location, device, DP_HEATER_ON_OFF, value)
