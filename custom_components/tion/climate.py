@@ -193,16 +193,30 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
         preset = PRESETS.get(preset_mode)
         if preset is None:
             return
-        await self._set(DP_HEATER_ON_OFF, False)
-        await self._set(DP_FLAP_MODE, preset["flap"])
-        await self._set(DP_FAN_SPEED_LEVEL, preset["speed"])
-        await self._set(DP_ON_OFF, True)
+        await self._set_many(
+            {
+                DP_HEATER_ON_OFF: False,
+                DP_FLAP_MODE: preset["flap"],
+                DP_FAN_SPEED_LEVEL: preset["speed"],
+                DP_ON_OFF: True,
+            }
+        )
 
     async def _set(self, dp_id: int, value: Any) -> None:
+        await self._set_many({dp_id: value})
+
+    async def _set_many(self, values: dict[int, Any]) -> None:
         location = self._location
         if location is None:
             return
         device = self._device
-        device.dp[dp_id] = value
+        for dp_id, value in values.items():
+            device.dp[dp_id] = value
+            self.coordinator.set_pending(self._vid, dp_id, value)
         self.async_write_ha_state()
-        await self.coordinator.api.set_dp(location, device, dp_id, value)
+        try:
+            await self.coordinator.api.set_dps(location, device, values)
+        except Exception:
+            for dp_id in values:
+                self.coordinator.clear_pending(self._vid, dp_id)
+            raise

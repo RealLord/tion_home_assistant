@@ -82,5 +82,6 @@ class TionAirflowSelect(CoordinatorEntity[TionCoordinator], SelectEntity):
             return
         device = self._device
         device.dp[DP_FLAP_MODE] = flap
+        self.coordinator.set_pending(self._vid, DP_FLAP_MODE, flap)
         self.async_write_ha_state()
         await self.coordinator.api.set_dp(location, device, DP_FLAP_MODE, flap)

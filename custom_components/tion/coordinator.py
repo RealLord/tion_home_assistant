@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -42,6 +43,9 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
         self._nats_locations: dict[str, str] = {}
         self._nats_ready: set[str] = set()
         self._unsub_debounce = None
+        # (vid, dp_id) -> (expected value, deadline). Incoming reports that still
+        # carry the old value are ignored until the device confirms the change.
+        self._pending: dict[tuple[str, int], tuple[Any, float]] = {}
 
     async def _async_update_data(self) -> Structure:
         try:
@@ -95,10 +99,25 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
             if device is None:
                 return
             for dp in report.dps:
-                device.dp[dp.dp_id] = _dp_value(dp)
+                value = _dp_value(dp)
+                pending = self._pending.get((vid, dp.dp_id))
+                if pending is not None:
+                    expected, deadline = pending
+                    if time.monotonic() < deadline:
+                        if value != expected:
+                            continue
+                    self._pending.pop((vid, dp.dp_id), None)
+                device.dp[dp.dp_id] = value
             self._schedule_update()
 
         return handler
+
+    def set_pending(self, vid: str, dp_id: int, value: Any, ttl: float = 20) -> None:
+        """Remember the value we just sent, to ignore stale reports for a while."""
+        self._pending[(vid, dp_id)] = (value, time.monotonic() + ttl)
+
+    def clear_pending(self, vid: str, dp_id: int) -> None:
+        self._pending.pop((vid, dp_id), None)
 
     def _schedule_update(self) -> None:
         """Coalesce bursts of hardware reports into one state write."""
