@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [2.2.4] - 2026-12-03
+### Исправления
+  - Влажность MagicAir показывалась в 10 раз больше реальной (289% вместо 28.9%).
+    Добавлено деление на 10, спасибо @Anatokom (#16).
+  - Помощник входа ищет `openssl` в путях Git for Windows и OpenSSL.
+
+### Документация
+  - README: инструкции для Windows (PowerShell от имени администратора) отделены
+    от macOS/Linux, где используется `sudo`.
+
 ## [2.2.3] - 2026-12-03
 ### Исправления
   - Пресет отправлялся четырьмя отдельными командами, устройство применяло их

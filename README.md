@@ -24,18 +24,37 @@
 
 ### 1. Refresh-токен (рекомендуется)
 
-Один раз запустите помощник на компьютере, где есть браузер:
+Один раз запустите помощник на компьютере, где есть браузер.
+
+**macOS / Linux**
 
 ```sh
 cd <config>/custom_components/tion/tools
 sudo python3 tion_login.py
 ```
 
+**Windows**
+
+Откройте PowerShell **от имени администратора** (правый клик по значку → «Запуск от имени администратора»). Порт 443 требует прав администратора, `sudo` в Windows нет.
+
+```powershell
+cd <config>\custom_components\tion\tools
+python tion_login.py
+```
+
+Для самоподписанного сертификата нужен `openssl`. Он входит в Git for Windows, помощник находит его автоматически. Если OpenSSL не установлен:
+
+```powershell
+winget install --id ShiningLight.OpenSSL.Light -e
+```
+
+Альтернатива — запустить ту же команду из Git Bash или WSL.
+
 Помощник поднимет `https://localhost/`, откроет страницу капчи, спросит email,
 пароль и код из письма, а в конце выведет refresh-токен. Вставьте его в мастер
 настройки Home Assistant.
 
-Требуется `sudo`, потому что TION принимает токен капчи только с origin
+Права администратора нужны потому, что TION принимает токен капчи только с origin
 `https://localhost` (порт 443) — именно так работает мобильное приложение.
 
 Токен продлевается автоматически и живёт, пока интеграция хотя бы раз в 30 дней
@@ -43,11 +62,20 @@ sudo python3 tion_login.py
 
 ### 2. Email, пароль и капча в мастере
 
-Тот же помощник нужен, чтобы получить токен капчи:
+Тот же помощник нужен, чтобы получить токен капчи.
+
+**macOS / Linux**
 
 ```sh
 cd <config>/custom_components/tion/tools
 sudo python3 tion_login.py --captcha-only
+```
+
+**Windows** (PowerShell от имени администратора)
+
+```powershell
+cd <config>\custom_components\tion\tools
+python tion_login.py --captcha-only
 ```
 
 Откройте `https://localhost/`, пройдите проверку и скопируйте токен. Затем в

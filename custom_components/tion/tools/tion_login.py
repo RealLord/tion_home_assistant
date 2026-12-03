@@ -27,6 +27,7 @@ import queue
 import secrets
 import ssl
 import string
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -284,12 +285,34 @@ class CaptchaServer(threading.Thread):
         self.httpd.serve_forever()
 
 
+def _openssl() -> str | None:
+    """Find openssl, including the copy bundled with Git for Windows."""
+    found = shutil.which("openssl")
+    if found:
+        return found
+    candidates = [
+        r"C:\Program Files\Git\usr\bin\openssl.exe",
+        r"C:\Program Files\OpenSSL-Win64\bin\openssl.exe",
+        r"C:\Program Files (x86)\OpenSSL-Win32\bin\openssl.exe",
+    ]
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    return None
+
+
 def ensure_certificate() -> None:
     if os.path.exists(CERT) and os.path.exists(KEY):
         return
+    openssl = _openssl()
+    if openssl is None:
+        raise SystemExit(
+            "openssl not found. Install it (winget install ShiningLight.OpenSSL.Light) "
+            "or run the helper from Git Bash / WSL."
+        )
     subprocess.run(
         [
-            "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+            openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
             "-keyout", KEY, "-out", CERT, "-days", "365",
             "-subj", "/CN=localhost",
             "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
