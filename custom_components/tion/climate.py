@@ -206,17 +206,34 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
         await self._set_many({dp_id: value})
 
     async def _set_many(self, values: dict[int, Any]) -> None:
+        """Send one command and fall back to verified steps if it was ignored."""
         location = self._location
         if location is None:
             return
         device = self._device
-        for dp_id, value in values.items():
-            device.dp[dp_id] = value
-            self.coordinator.set_pending(self._vid, dp_id, value)
-        self.async_write_ha_state()
+        self._optimistic(values)
         try:
             await self.coordinator.api.set_dps(location, device, values)
         except Exception:
             for dp_id in values:
                 self.coordinator.clear_pending(self._vid, dp_id)
             raise
+        if await self.coordinator.async_wait_all(self._vid, values, timeout=4):
+            return
+
+        # The device ignored or partially applied the batch. Apply the
+        # datapoints one by one in a safe order and confirm each step.
+        for dp_id in (DP_FAN_SPEED_LEVEL, DP_FLAP_MODE, DP_HEATER_ON_OFF, DP_ON_OFF):
+            if dp_id not in values:
+                continue
+            value = values[dp_id]
+            self._optimistic({dp_id: value})
+            await self.coordinator.api.set_dps(location, device, {dp_id: value})
+            await self.coordinator.async_wait_dp(self._vid, dp_id, value, timeout=5)
+
+    def _optimistic(self, values: dict[int, Any]) -> None:
+        device = self._device
+        for dp_id, value in values.items():
+            device.dp[dp_id] = value
+            self.coordinator.set_pending(self._vid, dp_id, value)
+        self.async_write_ha_state()

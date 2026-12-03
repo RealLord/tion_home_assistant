@@ -112,6 +112,26 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
 
         return handler
 
+    async def async_wait_dp(self, vid: str, dp_id: int, value: Any, timeout: float = 5) -> bool:
+        """Wait until the device reports the expected value."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            device = self._find_device(vid)
+            if device is not None and device.dp.get(dp_id) == value:
+                return True
+            await asyncio.sleep(0.2)
+        return False
+
+    async def async_wait_all(self, vid: str, values: dict[int, Any], timeout: float = 5) -> bool:
+        """Wait until every datapoint matches the expected value."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            device = self._find_device(vid)
+            if device is not None and all(device.dp.get(k) == v for k, v in values.items()):
+                return True
+            await asyncio.sleep(0.2)
+        return False
+
     def set_pending(self, vid: str, dp_id: int, value: Any, ttl: float = 20) -> None:
         """Remember the value we just sent, to ignore stale reports for a while."""
         self._pending[(vid, dp_id)] = (value, time.monotonic() + ttl)
