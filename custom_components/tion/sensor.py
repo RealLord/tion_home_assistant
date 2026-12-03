@@ -37,6 +37,7 @@ from .const import (
     DP_TEMP_OUTDOOR,
     DP_CO2,
     MANUFACTURER,
+    MODEL_CO2_PLUS,
     MODEL_MAGICAIR,
 )
 from .coordinator import TionCoordinator
@@ -80,7 +81,11 @@ async def async_setup_entry(
     coordinator: TionCoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     entities: list[TionSensor] = []
     for vid, device in coordinator.data.devices.items():
-        descriptions = GATE_SENSORS if device.model == MODEL_MAGICAIR else BREEZER_SENSORS
+        descriptions = (
+            GATE_SENSORS
+            if device.model in (MODEL_MAGICAIR, MODEL_CO2_PLUS)
+            else BREEZER_SENSORS
+        )
         for description in descriptions:
             entities.append(TionSensor(coordinator, vid, description))
     async_add_entities(entities)
