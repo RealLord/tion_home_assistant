@@ -51,6 +51,14 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
         except TionError as err:
             raise UpdateFailed(str(err)) from err
 
+        previous = self.data.devices if self.data else {}
+        for vid, device in structure.devices.items():
+            if vid in previous:
+                device.dp = dict(previous[vid].dp)
+
+        # Publish the new structure before asking the hardware for state, so
+        # incoming reports update the objects that entities will read.
+        self.data = structure
         await self._ensure_nats(structure)
         await self._query_state(structure)
         return structure

@@ -58,5 +58,22 @@
       "reauth_successful": "Re-authentication was successful.",
       "reconfigure_successful": "Token updated."
     }
+  },
+  "entity": {
+    "switch": {
+      "heater": {
+        "name": "Heater"
+      }
+    },
+    "select": {
+      "airflow": {
+        "name": "Airflow",
+        "state": {
+          "outside": "Street",
+          "mixed": "Mixed",
+          "inside": "Recirculation"
+        }
+      }
+    }
   }
 }
