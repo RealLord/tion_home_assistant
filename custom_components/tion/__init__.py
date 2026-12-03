@@ -90,6 +90,7 @@ def _async_remove_legacy_entities(hass: HomeAssistant) -> None:
             registry.async_remove(entity.entity_id)
             removed += 1
     if removed:
+        registry.async_schedule_save()
         _LOGGER.info("TION: removed %s entities left over from version 1.x", removed)
 
     devices = dr.async_get(hass)
@@ -97,6 +98,7 @@ def _async_remove_legacy_entities(hass: HomeAssistant) -> None:
         identifiers = [value for domain, value in device.identifiers if domain == DOMAIN]
         if identifiers and all(LEGACY_UNIQUE_ID.match(value or "") for value in identifiers):
             devices.async_remove_device(device.id)
+            devices.async_schedule_save()
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
