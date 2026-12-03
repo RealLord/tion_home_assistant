@@ -228,8 +228,8 @@ def rpc(method: str, body: bytes) -> bytes:
     return raw[5:5 + length]
 
 
-def error_of(response: bytes) -> str | None:
-    error = pb_field(response, 2)
+def error_of(response: bytes, number: int = 2) -> str | None:
+    error = pb_field(response, number)
     if error is None:
         return None
     message = pb_field(error, 2)
@@ -343,7 +343,7 @@ def main() -> int:
     challenge = random_challenge()
     request = b"".join(
         [
-            pb_str(2, email),
+            pb_bytes(2, pb_str(1, email)),
             pb_bytes(3, pb_str(1, password)),
             pb_str(4, token),
             pb_bytes(5, hashlib.sha256(challenge.encode()).digest()),
@@ -378,8 +378,8 @@ def main() -> int:
     except LoginError as err:
         print("error:", err)
         return 1
-    if error_of(response):
-        print("error:", error_of(response))
+    if error_of(response, 3):
+        print("error:", error_of(response, 3))
         return 1
     login_token = pb_field(response, 2)
     if login_token is None:
