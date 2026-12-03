@@ -61,7 +61,7 @@ BREEZER_SENSORS = [
 GATE_SENSORS = [
     SensorDescription("co2", DP_CO2, "CO2", CONCENTRATION_PARTS_PER_MILLION, SensorDeviceClass.CO2),
     SensorDescription("temp", DP_TEMP_OUTDOOR, "Temperature", UnitOfTemperature.CELSIUS, SensorDeviceClass.TEMPERATURE, divisor=10),
-    SensorDescription("humidity", DP_HUMIDITY, "Humidity", PERCENTAGE, SensorDeviceClass.HUMIDITY),
+    SensorDescription("humidity", DP_HUMIDITY, "Humidity", PERCENTAGE, SensorDeviceClass.HUMIDITY, divisor=10),
 ]
 
 
