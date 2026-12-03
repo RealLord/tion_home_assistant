@@ -530,7 +530,10 @@ class NatsConnection:
         if self._ws is None:
             raise TionError(f"cannot connect to NATS: {last_error}")
 
-        info = await self._ws.receive()
+        try:
+            info = await asyncio.wait_for(self._ws.receive(), timeout=10)
+        except asyncio.TimeoutError as err:
+            raise TionError("NATS greeting timeout") from err
         if info.type != aiohttp.WSMsgType.BINARY:
             raise TionError("unexpected NATS greeting")
 

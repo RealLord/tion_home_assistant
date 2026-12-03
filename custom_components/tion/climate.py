@@ -92,7 +92,7 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def supported_features(self) -> ClimateEntityFeature:

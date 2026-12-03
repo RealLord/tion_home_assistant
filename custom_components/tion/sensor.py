@@ -119,7 +119,7 @@ class TionSensor(CoordinatorEntity[TionCoordinator], SensorEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def native_value(self) -> Any:

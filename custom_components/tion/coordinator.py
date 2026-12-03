@@ -63,8 +63,11 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
         # Publish the new structure before asking the hardware for state, so
         # incoming reports update the objects that entities will read.
         self.data = structure
-        await self._ensure_nats(structure)
-        await self._query_state(structure)
+        try:
+            await self._ensure_nats(structure)
+            await self._query_state(structure)
+        except Exception as err:  # noqa: BLE001 - live updates are best effort
+            _LOGGER.debug("TION: live update failed: %s", err)
         return structure
 
     async def _ensure_nats(self, structure: Structure) -> None:
@@ -75,11 +78,11 @@ class TionCoordinator(DataUpdateCoordinator[Structure]):
                 continue
             try:
                 connection = await self.api.nats(location)
+                connection.add_callback(self._make_handler(sid))
+                await connection.subscribe(f"hw.tx.{sid}.>")
             except Exception as err:  # noqa: BLE001 - polling still works
                 _LOGGER.warning("TION: cannot connect to live updates for %s: %s", location.name, err)
                 continue
-            connection.add_callback(self._make_handler(sid))
-            await connection.subscribe(f"hw.tx.{sid}.>")
             self._nats_ready.add(sid)
             self._nats_locations[sid] = location.ws_token
 

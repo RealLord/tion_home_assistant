@@ -51,7 +51,7 @@ class TionHeaterSwitch(CoordinatorEntity[TionCoordinator], SwitchEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def is_on(self) -> bool:

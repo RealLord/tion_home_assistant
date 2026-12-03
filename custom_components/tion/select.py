@@ -69,7 +69,7 @@ class TionAirflowSelect(CoordinatorEntity[TionCoordinator], SelectEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._device.connected
+        return self._device.connected
 
     @property
     def current_option(self) -> str | None:
