@@ -4,6 +4,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from homeassistant.components.climate.const import (
+    PRESET_BOOST,
+    PRESET_COMFORT,
+    PRESET_SLEEP,
+)
 from homeassistant.components.climate import (
     FAN_OFF,
     ClimateEntity,
@@ -20,14 +25,13 @@ from .api import Device, Location
 from .const import (
     DOMAIN,
     DP_FAN_SPEED_LEVEL,
+    DP_HEATER_ON_OFF,
     DP_FAN_SPEED_MAX_AVAILABLE,
     DP_FLAP_MODE,
     DP_ON_OFF,
     DP_TARGET_TEMPERATURE,
     DP_TEMP_INDOOR,
     DP_TEMP_OUTDOOR,
-    FLAP_MODE_INSIDE,
-    FLAP_MODE_MIXED,
     FLAP_MODE_OUTSIDE,
     MANUFACTURER,
     MODEL_BREEZER_3S,
@@ -36,14 +40,11 @@ from .coordinator import TionCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
+# One command controls power, speed, airflow and heater.
 PRESETS: dict[str, dict[str, int]] = {
-    "sleep": {"flap": FLAP_MODE_OUTSIDE, "speed": 1},
-    "activity": {"flap": FLAP_MODE_OUTSIDE, "speed": 2},
-    "boost": {"flap": FLAP_MODE_OUTSIDE, "speed": 6},
-    "home": {"flap": FLAP_MODE_INSIDE, "speed": 2},
-    "comfort": {"flap": FLAP_MODE_MIXED, "speed": 3},
-    "away": {"flap": FLAP_MODE_OUTSIDE, "speed": 1},
-    "eco": {"flap": FLAP_MODE_OUTSIDE, "speed": 2},
+    PRESET_SLEEP: {"flap": FLAP_MODE_OUTSIDE, "speed": 1},
+    PRESET_COMFORT: {"flap": FLAP_MODE_OUTSIDE, "speed": 2},
+    PRESET_BOOST: {"flap": FLAP_MODE_OUTSIDE, "speed": 6},
 }
 
 
@@ -150,6 +151,13 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
 
     @property
     def preset_mode(self) -> str | None:
+        if not self._device.is_on or self._device.value(DP_HEATER_ON_OFF):
+            return None
+        speed = self._device.value(DP_FAN_SPEED_LEVEL)
+        flap = self._device.value(DP_FLAP_MODE)
+        for preset, config in PRESETS.items():
+            if config["speed"] == speed and config["flap"] == flap:
+                return preset
         return None
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
@@ -185,10 +193,10 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
         preset = PRESETS.get(preset_mode)
         if preset is None:
             return
-        if not self._device.is_on:
-            await self._set(DP_ON_OFF, True)
+        await self._set(DP_HEATER_ON_OFF, False)
         await self._set(DP_FLAP_MODE, preset["flap"])
         await self._set(DP_FAN_SPEED_LEVEL, preset["speed"])
+        await self._set(DP_ON_OFF, True)
 
     async def _set(self, dp_id: int, value: Any) -> None:
         location = self._location
