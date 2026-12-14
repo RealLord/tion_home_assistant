@@ -36,6 +36,7 @@ from .const import (
     FLAP_MODE_OUTSIDE,
     MANUFACTURER,
     MODEL_BREEZER_3S,
+    MODEL_BREEZER_O2,
 )
 from .coordinator import TionCoordinator
 
@@ -55,7 +56,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     async_add_entities(
         TionClimate(coordinator, vid)
         for vid, device in coordinator.data.devices.items()
-        if device.is_breezer
+        if device.is_breezer or device.model == MODEL_BREEZER_O2
     )
 
 
@@ -97,6 +98,13 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
+        if self._device.model == MODEL_BREEZER_O2:
+            return (
+                ClimateEntityFeature.FAN_MODE
+                | ClimateEntityFeature.TARGET_TEMPERATURE
+                | ClimateEntityFeature.TURN_ON
+                | ClimateEntityFeature.TURN_OFF
+            )
         return (
             ClimateEntityFeature.FAN_MODE
             | ClimateEntityFeature.PRESET_MODE
@@ -116,7 +124,7 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
     @property
     def current_temperature(self) -> float | None:
         value = self._device.value(DP_TEMP_INDOOR)
-        if not value:
+        if value is None:
             value = self._device.value(DP_TEMP_OUTDOOR)
         if value is None:
             return None
@@ -129,11 +137,11 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
 
     @property
     def min_temp(self) -> float:
-        return 10
+        return -20 if self._device.model == MODEL_BREEZER_O2 else 10
 
     @property
     def max_temp(self) -> float:
-        return 28
+        return 25 if self._device.model == MODEL_BREEZER_O2 else 28
 
     @property
     def fan_modes(self) -> list[str]:
@@ -148,10 +156,14 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
 
     @property
     def preset_modes(self) -> list[str]:
+        if self._device.model == MODEL_BREEZER_O2:
+            return []
         return list(PRESETS)
 
     @property
     def preset_mode(self) -> str | None:
+        if self._device.model == MODEL_BREEZER_O2:
+            return None
         if not self._device.is_on or self._device.value(DP_HEATER_ON_OFF):
             return None
         speed = self._device.value(DP_FAN_SPEED_LEVEL)
@@ -186,11 +198,15 @@ class TionClimate(CoordinatorEntity[TionCoordinator], ClimateEntity):
             speed = int(fan_mode)
         except (TypeError, ValueError):
             return
+        if self._device.model == MODEL_BREEZER_O2 and str(speed) not in self.fan_modes:
+            return
         if not self._device.is_on:
             await self._set(DP_ON_OFF, True)
         await self._set(DP_FAN_SPEED_LEVEL, speed)
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
+        if self._device.model == MODEL_BREEZER_O2:
+            return
         preset = PRESETS.get(preset_mode)
         if preset is None:
             return

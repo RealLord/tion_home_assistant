@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import Device
-from .const import DOMAIN, DP_HEATER_ON_OFF, MANUFACTURER
+from .const import DOMAIN, DP_HEATER_ON_OFF, MANUFACTURER, MODEL_BREEZER_O2
 from .coordinator import TionCoordinator
 
 
@@ -20,7 +20,7 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities: AddE
     async_add_entities(
         TionHeaterSwitch(coordinator, vid)
         for vid, device in coordinator.data.devices.items()
-        if device.is_breezer
+        if device.is_breezer or device.model == MODEL_BREEZER_O2
     )
 
 
