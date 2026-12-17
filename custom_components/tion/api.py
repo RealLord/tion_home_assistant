@@ -282,9 +282,9 @@ async def login_get_confirmation_code(
     request.country = 0
     request.email.value = email
     request.password.value = password
-    request.captchaToken = captcha_token
-    request.emailChallengeCode = _sha256(challenge)
-    request.confirmationCodeType = CONFIRMATION_LOGIN
+    request.captchatoken = captcha_token
+    request.emailchallengecode = _sha256(challenge)
+    request.confirmationcodetype = CONFIRMATION_LOGIN
 
     response = await call(
         session,
@@ -296,7 +296,7 @@ async def login_get_confirmation_code(
     error = _error_from(response)
     if error:
         raise TionAuthError(error)
-    return response.emailToken, challenge
+    return response.emailtoken, challenge
 
 
 async def login_check_confirmation_code(
@@ -305,11 +305,11 @@ async def login_check_confirmation_code(
     """Exchange the emailed code for a login token."""
     password_challenge = _random_challenge()
     request = _msg("api.v1.user.account.CheckConfirmationCodeRequest")()
-    request.confirmationCode = int(code)
-    request.emailToken.CopyFrom(email_token)
-    request.emailVirificationCode = challenge
-    request.passwordChallengeCode = _sha256(password_challenge)
-    request.confirmationCodeType = CONFIRMATION_LOGIN
+    request.confirmationcode = int(code)
+    request.emailtoken.CopyFrom(email_token)
+    request.emailvirificationcode = challenge
+    request.passwordchallengecode = _sha256(password_challenge)
+    request.confirmationcodetype = CONFIRMATION_LOGIN
 
     response = await call(
         session,
@@ -321,14 +321,14 @@ async def login_check_confirmation_code(
     error = _error_from(response)
     if error:
         raise TionAuthError(error)
-    return response.loginToken, password_challenge
+    return response.logintoken, password_challenge
 
 
 async def login_get_token(session: aiohttp.ClientSession, login_token, password_challenge: str) -> Tokens:
     """Exchange a login token for access and refresh tokens."""
     request = _msg("api.v1.user.account.GetTokenRequest")()
-    request.loginToken.CopyFrom(login_token)
-    request.passwordVirificationCode = password_challenge
+    request.logintoken.CopyFrom(login_token)
+    request.passwordvirificationcode = password_challenge
 
     response = await call(
         session,
